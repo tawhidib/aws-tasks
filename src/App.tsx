@@ -1,7 +1,18 @@
-import { useQuery } from "@tanstack/react-query";
-import { Check, PlusCircle, Trash2, Undo2 } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, Plus, PlusCircle, Trash2, Undo2 } from "lucide-react";
+import { useState } from "react";
 import "./App.css";
 import { Button } from "./components/ui/button";
+import {
+	Dialog,
+	DialogClose,
+	DialogContent,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+} from "./components/ui/dialog";
+import { Field, FieldGroup } from "./components/ui/field";
+import { Input } from "./components/ui/input";
 import {
 	Item,
 	ItemActions,
@@ -9,6 +20,8 @@ import {
 	ItemDescription,
 	ItemTitle,
 } from "./components/ui/item";
+import { Label } from "./components/ui/label";
+import { Textarea } from "./components/ui/textarea";
 import { cn } from "./lib/utils";
 
 interface Task {
@@ -22,6 +35,7 @@ const url =
 	"https://kkemjjtzapmmbhhkzrsso6odum0hlgng.lambda-url.ap-southeast-1.on.aws/";
 
 function App() {
+	const queryClient = useQueryClient();
 	const { data, isLoading } = useQuery({
 		queryKey: ["tasks"],
 		queryFn: () =>
@@ -36,6 +50,41 @@ function App() {
 
 	const tasks = data?.data as Task[] | undefined;
 
+	const [openCreateModal, setOpenCreateModal] = useState(false);
+	const [newTask, setNewTask] = useState({
+		title: "",
+		description: "",
+	});
+
+	const createMutation = useMutation({
+		mutationFn: () =>
+			fetch(url, {
+				method: "POST",
+				body: JSON.stringify(newTask),
+			}).then((res) => {
+				if (!res.ok) {
+					throw new Error(`Failed to create task: ${res.statusText}`);
+				}
+				return res.json();
+			}),
+	});
+
+	const createTask = async () => {
+		console.log({ newTask });
+		try {
+			if (!newTask.title || !newTask.description) return;
+			await createMutation.mutateAsync();
+			setOpenCreateModal(false);
+			setNewTask({
+				title: "",
+				description: "",
+			});
+			await queryClient.invalidateQueries({ queryKey: ["tasks"] });
+		} catch (error) {
+			console.log(error);
+		}
+	};
+
 	const addNewTaskBtn = (disabled?: boolean) => {
 		return (
 			<div className="ms-auto">
@@ -44,6 +93,7 @@ function App() {
 					type="button"
 					className="cursor-pointer"
 					disabled={disabled}
+					onClick={() => setOpenCreateModal(true)}
 				>
 					<PlusCircle />
 					Add New Task
@@ -124,6 +174,66 @@ function App() {
 					)}
 				</div>
 			</div>
+
+			<Dialog open={openCreateModal} onOpenChange={setOpenCreateModal}>
+				<form
+					onSubmit={(e) => {
+						e.preventDefault();
+						createTask();
+					}}
+				>
+					<DialogContent className="sm:max-w-sm">
+						<DialogHeader>
+							<DialogTitle className="text-center">
+								Add a New Task
+							</DialogTitle>
+						</DialogHeader>
+						<FieldGroup>
+							<Field>
+								<Label htmlFor="title">Title</Label>
+								<Input
+									id="title"
+									name="title"
+									placeholder="Task title"
+									value={newTask.title}
+									onChange={(e) =>
+										setNewTask({ ...newTask, title: e.target.value })
+									}
+									required
+								/>
+							</Field>
+							<Field>
+								<Label htmlFor="description">Description</Label>
+								<Textarea
+									id="description"
+									name="description"
+									placeholder="Task description"
+									value={newTask.description}
+									onChange={(e) =>
+										setNewTask({
+											...newTask,
+											description: e.target.value,
+										})
+									}
+									required
+								/>
+							</Field>
+						</FieldGroup>
+						<DialogFooter>
+							<DialogClose
+								render={
+									<Button className="cursor-pointer" variant="outline">
+										Close
+									</Button>
+								}
+							/>
+							<Button type="submit" className="cursor-pointer">
+								<Plus /> Add
+							</Button>
+						</DialogFooter>
+					</DialogContent>
+				</form>
+			</Dialog>
 		</main>
 	);
 }
