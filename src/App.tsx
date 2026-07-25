@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Loader2, Plus, PlusCircle, Trash2, Undo2 } from "lucide-react";
+import { Check, Loader2, Pencil, Plus, PlusCircle, Trash2, Undo2 } from "lucide-react";
 import { useState } from "react";
 import "./App.css";
 import { Button } from "./components/ui/button";
@@ -58,6 +58,9 @@ function App() {
 		description: "",
 	});
 
+	const [openUpdateModal, setOpenUpdateModal] = useState(false);
+	const [taskToUpdate, setTaskToUpdate] = useState<Task | null>(null);
+
 	const createMutation = useMutation({
 		mutationFn: () =>
 			fetch(url, {
@@ -80,6 +83,31 @@ function App() {
 				title: "",
 				description: "",
 			});
+			await queryClient.invalidateQueries({ queryKey: ["tasks"] });
+		} catch (error) {
+			console.log(error);
+		}
+	};
+
+	const updateMutation = useMutation({
+		mutationFn: (task: Task) =>
+			fetch(url, {
+				method: "PUT",
+				body: JSON.stringify(task),
+			}).then((res) => {
+				if (!res.ok) {
+					throw new Error(`Failed to update task: ${res.statusText}`);
+				}
+				return res.json();
+			}),
+	});
+
+	const updateTask = async () => {
+		try {
+			if (!taskToUpdate || !taskToUpdate.title || !taskToUpdate.description) return;
+			await updateMutation.mutateAsync(taskToUpdate);
+			setOpenUpdateModal(false);
+			setTaskToUpdate(null);
 			await queryClient.invalidateQueries({ queryKey: ["tasks"] });
 		} catch (error) {
 			console.log(error);
@@ -286,7 +314,9 @@ function App() {
 								(patchMutation.isPending &&
 									patchMutation.variables?.ids.includes(task.pk)) ||
 								(deleteMutation.isPending &&
-									deleteMutation.variables?.includes(task.pk));
+									deleteMutation.variables?.includes(task.pk)) ||
+								(updateMutation.isPending &&
+									updateMutation.variables?.pk === task.pk);
 							const isDeleting =
 								deleteMutation.isPending &&
 								deleteMutation.variables?.includes(task.pk) &&
@@ -343,6 +373,20 @@ function App() {
 										</ItemDescription>
 									</ItemContent>
 									<ItemActions>
+										<Button
+											disabled={isActionsDisabled}
+											onClick={(e) => {
+												e.stopPropagation();
+												setTaskToUpdate(task);
+												setOpenUpdateModal(true);
+											}}
+										>
+											{updateMutation.isPending && updateMutation.variables?.pk === task.pk ? (
+												<Loader2 className="animate-spin" />
+											) : (
+												<Pencil className="size-4" />
+											)}
+										</Button>
 										<Button
 											disabled={isActionsDisabled}
 											onClick={(e) => {
@@ -450,6 +494,96 @@ function App() {
 						/>
 						<Button type="submit" className="cursor-pointer">
 							<Plus /> Add
+						</Button>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
+
+			<Dialog open={openUpdateModal} onOpenChange={setOpenUpdateModal}>
+				<DialogContent
+					className="sm:max-w-sm"
+					render={
+						<form
+							onSubmit={(e) => {
+								e.preventDefault();
+								updateTask();
+							}}
+						/>
+					}
+				>
+					<DialogHeader>
+						<DialogTitle className="text-center">
+							Update Task
+						</DialogTitle>
+					</DialogHeader>
+					{taskToUpdate && (
+						<FieldGroup>
+							<Field>
+								<Label htmlFor="edit-title">Title</Label>
+								<Input
+									id="edit-title"
+									name="title"
+									placeholder="Task title"
+									value={taskToUpdate.title}
+									onChange={(e) =>
+										setTaskToUpdate({ ...taskToUpdate, title: e.target.value })
+									}
+									required
+								/>
+							</Field>
+							<Field>
+								<Label htmlFor="edit-description">Description</Label>
+								<Textarea
+									id="edit-description"
+									name="description"
+									placeholder="Task description"
+									value={taskToUpdate.description}
+									onChange={(e) =>
+										setTaskToUpdate({
+											...taskToUpdate,
+											description: e.target.value,
+										})
+									}
+									required
+								/>
+							</Field>
+							<Field orientation="horizontal">
+								<Checkbox
+									id="edit-completed"
+									className="cursor-pointer"
+									checked={taskToUpdate.completed}
+									onClick={() =>
+										setTaskToUpdate({
+											...taskToUpdate,
+											completed: !taskToUpdate.completed,
+										})
+									}
+								/>
+								<Label htmlFor="edit-completed" className="cursor-pointer select-none">
+									Completed
+								</Label>
+							</Field>
+						</FieldGroup>
+					)}
+					<DialogFooter>
+						<DialogClose
+							render={
+								<Button
+									type="button"
+									className="cursor-pointer"
+									variant="outline"
+								>
+									Close
+								</Button>
+							}
+						/>
+						<Button type="submit" className="cursor-pointer" disabled={updateMutation.isPending}>
+							{updateMutation.isPending ? (
+								<Loader2 className="animate-spin size-4" />
+							) : (
+								<Check className="size-4" />
+							)}
+							Update
 						</Button>
 					</DialogFooter>
 				</DialogContent>
