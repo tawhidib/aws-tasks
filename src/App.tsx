@@ -234,20 +234,23 @@ function App() {
 						<div className="flex items-center justify-between p-3 rounded-lg border border-border bg-card/40 backdrop-blur-sm transition-all duration-200">
 							<div className="flex items-center gap-3">
 								<Checkbox
+									id="select-all"
 									className="cursor-pointer"
 									checked={isAllSelected}
 									indeterminate={isSomeSelected}
 									disabled={isAnyMutationPending}
-									onClick={(e) => {
-										e.stopPropagation();
+									onCheckedChange={() => {
 										handleSelectAll();
 									}}
 								/>
-								<span className="text-sm font-medium text-muted-foreground select-none">
+								<Label
+									htmlFor="select-all"
+									className="text-sm font-medium text-muted-foreground select-none cursor-pointer"
+								>
 									{selectedIds.length > 0
 										? `${selectedIds.length} of ${tasks.length} selected`
 										: "Select All Tasks"}
-								</span>
+								</Label>
 							</div>
 
 							{selectedIds.length > 0 && (
@@ -552,10 +555,10 @@ function App() {
 									id="edit-completed"
 									className="cursor-pointer"
 									checked={taskToUpdate.completed}
-									onClick={() =>
+									onCheckedChange={(checked) =>
 										setTaskToUpdate({
 											...taskToUpdate,
-											completed: !taskToUpdate.completed,
+											completed: checked,
 										})
 									}
 								/>
