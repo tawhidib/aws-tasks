@@ -126,7 +126,8 @@ function App() {
 		);
 	}
 
-	if (tasks.length === 0) {
+	if (tasks?.length === 0) {
+		return null;
 	}
 
 	return (
@@ -137,7 +138,7 @@ function App() {
 					{tasks?.length ? (
 						tasks.map((task: Task) => (
 							<Item
-								className={task.completed && "bg-primary/10"}
+								className={cn(task.completed && "bg-primary/10")}
 								key={task.pk}
 								variant="muted"
 							>
@@ -176,63 +177,70 @@ function App() {
 			</div>
 
 			<Dialog open={openCreateModal} onOpenChange={setOpenCreateModal}>
-				<form
-					onSubmit={(e) => {
-						e.preventDefault();
-						createTask();
-					}}
+				<DialogContent
+					className="sm:max-w-sm"
+					render={
+						<form
+							onSubmit={(e) => {
+								e.preventDefault();
+								createTask();
+							}}
+						/>
+					}
 				>
-					<DialogContent className="sm:max-w-sm">
-						<DialogHeader>
-							<DialogTitle className="text-center">
-								Add a New Task
-							</DialogTitle>
-						</DialogHeader>
-						<FieldGroup>
-							<Field>
-								<Label htmlFor="title">Title</Label>
-								<Input
-									id="title"
-									name="title"
-									placeholder="Task title"
-									value={newTask.title}
-									onChange={(e) =>
-										setNewTask({ ...newTask, title: e.target.value })
-									}
-									required
-								/>
-							</Field>
-							<Field>
-								<Label htmlFor="description">Description</Label>
-								<Textarea
-									id="description"
-									name="description"
-									placeholder="Task description"
-									value={newTask.description}
-									onChange={(e) =>
-										setNewTask({
-											...newTask,
-											description: e.target.value,
-										})
-									}
-									required
-								/>
-							</Field>
-						</FieldGroup>
-						<DialogFooter>
-							<DialogClose
-								render={
-									<Button className="cursor-pointer" variant="outline">
-										Close
-									</Button>
+					<DialogHeader>
+						<DialogTitle className="text-center">
+							Add a New Task
+						</DialogTitle>
+					</DialogHeader>
+					<FieldGroup>
+						<Field>
+							<Label htmlFor="title">Title</Label>
+							<Input
+								id="title"
+								name="title"
+								placeholder="Task title"
+								value={newTask.title}
+								onChange={(e) =>
+									setNewTask({ ...newTask, title: e.target.value })
 								}
+								required
 							/>
-							<Button type="submit" className="cursor-pointer">
-								<Plus /> Add
-							</Button>
-						</DialogFooter>
-					</DialogContent>
-				</form>
+						</Field>
+						<Field>
+							<Label htmlFor="description">Description</Label>
+							<Textarea
+								id="description"
+								name="description"
+								placeholder="Task description"
+								value={newTask.description}
+								onChange={(e) =>
+									setNewTask({
+										...newTask,
+										description: e.target.value,
+									})
+								}
+								required
+							/>
+						</Field>
+					</FieldGroup>
+					<DialogFooter>
+						<DialogClose
+							render={
+								<Button
+									type="button"
+									className="cursor-pointer"
+									variant="outline"
+								>
+									Close
+								</Button>
+							}
+						/>
+						<Button type="submit" className="cursor-pointer">
+							<Plus /> Add
+						</Button>
+					</DialogFooter>
+				</DialogContent>
 			</Dialog>
 		</main>
 	);
