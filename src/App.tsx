@@ -3,6 +3,7 @@ import { Check, Loader2, Plus, PlusCircle, Trash2, Undo2 } from "lucide-react";
 import { useState } from "react";
 import "./App.css";
 import { Button } from "./components/ui/button";
+import { Checkbox } from "./components/ui/checkbox";
 import {
 	Dialog,
 	DialogClose,
@@ -18,6 +19,7 @@ import {
 	ItemActions,
 	ItemContent,
 	ItemDescription,
+	ItemMedia,
 	ItemTitle,
 } from "./components/ui/item";
 import { Label } from "./components/ui/label";
@@ -100,9 +102,12 @@ function App() {
 	const deleteTask = async (ids: string[]) => {
 		try {
 			await deleteMutation.mutateAsync(ids);
+			setSelectedIds((prev) => prev.filter((id) => !ids.includes(id)));
 			await queryClient.invalidateQueries({ queryKey: ["tasks"] });
 		} catch (error) {
 			console.log(error);
+		} finally {
+			setBulkAction(null);
 		}
 	};
 
@@ -122,11 +127,17 @@ function App() {
 	const updateTaskStatus = async (ids: string[], status: boolean) => {
 		try {
 			await patchMutation.mutateAsync({ ids, status });
+			setSelectedIds((prev) => prev.filter((id) => !ids.includes(id)));
 			await queryClient.invalidateQueries({ queryKey: ["tasks"] });
 		} catch (error) {
 			console.log(error);
+		} finally {
+			setBulkAction(null);
 		}
 	};
+
+	const [selectedIds, setSelectedIds] = useState<string[]>([]);
+	const [bulkAction, setBulkAction] = useState<"delete" | "complete" | "incomplete" | null>(null);
 
 	const addNewTaskBtn = (disabled?: boolean) => {
 		return (
@@ -169,71 +180,210 @@ function App() {
 		);
 	}
 
-	if (tasks?.length === 0) {
-		return null;
-	}
+	const allTaskIds = tasks?.map((t) => t.pk) || [];
+	const isAllSelected = allTaskIds.length > 0 && selectedIds.length === allTaskIds.length;
+	const isSomeSelected = selectedIds.length > 0 && selectedIds.length < allTaskIds.length;
+
+	const handleSelectAll = () => {
+		if (isAllSelected) {
+			setSelectedIds([]);
+		} else {
+			setSelectedIds(allTaskIds);
+		}
+	};
+
+	const isAnyMutationPending = deleteMutation.isPending || patchMutation.isPending;
+	const isBulkDeleting = deleteMutation.isPending && bulkAction === "delete";
+	const isBulkUpdatingCompleted = patchMutation.isPending && bulkAction === "complete";
+	const isBulkUpdatingIncomplete = patchMutation.isPending && bulkAction === "incomplete";
 
 	return (
 		<main className="w-full mx-auto p-4 max-w-3xl">
 			<div className="grid grid-cols-1 gap-10">
 				{addNewTaskBtn()}
 				<div className="grid grid-cols-1 gap-4">
-					{tasks?.length ? (
-						tasks.map((task: Task) => (
-							<Item
-								className={cn(task.completed && "bg-primary/10")}
-								key={task.pk}
-								variant="muted"
-							>
-								<ItemContent>
-									<ItemTitle
-										className={cn(
-											"line-clamp-1",
-											task.completed && "line-through text-gray",
-										)}
-									>
-										{task.title}
-									</ItemTitle>
-									<ItemDescription
-										className={cn(
-											"line-clamp-1",
-											task.completed && "line-through text-gray",
-										)}
-									>
-										{task.description}
-									</ItemDescription>
-								</ItemContent>
-								<ItemActions>
+					{tasks && tasks.length > 0 && (
+						<div className="flex items-center justify-between p-3 rounded-lg border border-border bg-card/40 backdrop-blur-sm transition-all duration-200">
+							<div className="flex items-center gap-3">
+								<Checkbox
+									className="cursor-pointer"
+									checked={isAllSelected}
+									indeterminate={isSomeSelected}
+									disabled={isAnyMutationPending}
+									onClick={(e) => {
+										e.stopPropagation();
+										handleSelectAll();
+									}}
+								/>
+								<span className="text-sm font-medium text-muted-foreground select-none">
+									{selectedIds.length > 0
+										? `${selectedIds.length} of ${tasks.length} selected`
+										: "Select All Tasks"}
+								</span>
+							</div>
+
+							{selectedIds.length > 0 && (
+								<div className="flex items-center gap-2 animate-in fade-in slide-in-from-top-1 duration-200">
 									<Button
-										disabled={patchMutation.isPending}
-										onClick={() =>
-											updateTaskStatus([task.pk], !task.completed)
-										}
+										size="sm"
+										variant="outline"
+										disabled={isAnyMutationPending}
+										onClick={() => {
+											setBulkAction("complete");
+											updateTaskStatus(selectedIds, true);
+										}}
+										className="cursor-pointer text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/20 gap-1.5"
 									>
-										{patchMutation.isPending ? (
-											<Loader2 className="animate-spin" />
-										) : task.completed ? (
-											<Undo2 />
+										{isBulkUpdatingCompleted ? (
+											<Loader2 className="animate-spin size-3.5" />
 										) : (
-											<Check />
+											<Check className="size-3.5" />
 										)}
+										<span className="hidden sm:inline">Mark Completed</span>
 									</Button>
 									<Button
+										size="sm"
+										variant="outline"
+										disabled={isAnyMutationPending}
+										onClick={() => {
+											setBulkAction("incomplete");
+											updateTaskStatus(selectedIds, false);
+										}}
+										className="cursor-pointer text-amber-600 hover:text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950/20 gap-1.5"
+									>
+										{isBulkUpdatingIncomplete ? (
+											<Loader2 className="animate-spin size-3.5" />
+										) : (
+											<Undo2 className="size-3.5" />
+										)}
+										<span className="hidden sm:inline">Mark Incomplete</span>
+									</Button>
+									<Button
+										size="sm"
 										variant="destructive"
-										disabled={deleteMutation.isPending}
-										onClick={() => deleteTask([task.pk])}
+										disabled={isAnyMutationPending}
+										onClick={() => {
+											setBulkAction("delete");
+											deleteTask(selectedIds);
+										}}
+										className="cursor-pointer gap-1.5"
 									>
-										{deleteMutation.isPending ? (
-											<Loader2 className="animate-spin" />
+										{isBulkDeleting ? (
+											<Loader2 className="animate-spin size-3.5" />
 										) : (
-											<Trash2 />
+											<Trash2 className="size-3.5" />
 										)}
+										<span className="hidden sm:inline">Delete Selected</span>
 									</Button>
-								</ItemActions>
-							</Item>
-						))
+								</div>
+							)}
+						</div>
+					)}
+
+					{tasks?.length ? (
+						tasks.map((task: Task) => {
+							const isActionsDisabled =
+								(patchMutation.isPending &&
+									patchMutation.variables?.ids.includes(task.pk)) ||
+								(deleteMutation.isPending &&
+									deleteMutation.variables?.includes(task.pk));
+							const isDeleting =
+								deleteMutation.isPending &&
+								deleteMutation.variables?.includes(task.pk) &&
+								deleteMutation.variables?.length === 1;
+							const isUpdating =
+								patchMutation.isPending &&
+								patchMutation.variables?.ids.includes(task.pk) &&
+								patchMutation.variables?.ids.length === 1;
+
+							return (
+								<Item
+									className={cn(task.completed && "bg-primary/10")}
+									key={task.pk}
+									variant="muted"
+								>
+									<ItemMedia>
+										<Checkbox
+											className="cursor-pointer"
+											checked={selectedIds.includes(task.pk)}
+											disabled={isActionsDisabled}
+											onClick={(e) => {
+												e.stopPropagation();
+												if (selectedIds.includes(task.pk)) {
+													setSelectedIds(
+														selectedIds.filter(
+															(id) => id !== task.pk,
+														),
+													);
+												} else {
+													setSelectedIds([
+														...selectedIds,
+														task.pk,
+													]);
+												}
+											}}
+										/>
+									</ItemMedia>
+									<ItemContent>
+										<ItemTitle
+											className={cn(
+												"line-clamp-1",
+												task.completed && "line-through text-gray",
+											)}
+										>
+											{task.title}
+										</ItemTitle>
+										<ItemDescription
+											className={cn(
+												"line-clamp-1",
+												task.completed && "line-through text-gray",
+											)}
+										>
+											{task.description}
+										</ItemDescription>
+									</ItemContent>
+									<ItemActions>
+										<Button
+											disabled={isActionsDisabled}
+											onClick={(e) => {
+												e.stopPropagation();
+												updateTaskStatus(
+													[task.pk],
+													!task.completed,
+												);
+											}}
+										>
+											{isUpdating ? (
+												<Loader2 className="animate-spin" />
+											) : task.completed ? (
+												<Undo2 />
+											) : (
+												<Check />
+											)}
+										</Button>
+										<Button
+											variant="destructive"
+											disabled={isActionsDisabled}
+											onClick={(e) => {
+												e.stopPropagation();
+												deleteTask([task.pk]);
+											}}
+										>
+											{isDeleting ? (
+												<Loader2 className="animate-spin" />
+											) : (
+												<Trash2 />
+											)}
+										</Button>
+									</ItemActions>
+								</Item>
+							);
+						})
 					) : (
-						<div>No tasks found</div>
+						<div className="flex flex-col items-center justify-center p-12 text-center rounded-xl border border-dashed border-border bg-card/30">
+							<p className="text-lg font-medium text-muted-foreground">No tasks found</p>
+							<p className="text-sm text-muted-foreground/75 mt-1">Get started by creating a new task.</p>
+						</div>
 					)}
 				</div>
 			</div>
