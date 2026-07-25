@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Plus, PlusCircle, Trash2, Undo2 } from "lucide-react";
+import { Check, Loader2, Plus, PlusCircle, Trash2, Undo2 } from "lucide-react";
 import { useState } from "react";
 import "./App.css";
 import { Button } from "./components/ui/button";
@@ -70,7 +70,6 @@ function App() {
 	});
 
 	const createTask = async () => {
-		console.log({ newTask });
 		try {
 			if (!newTask.title || !newTask.description) return;
 			await createMutation.mutateAsync();
@@ -79,6 +78,28 @@ function App() {
 				title: "",
 				description: "",
 			});
+			await queryClient.invalidateQueries({ queryKey: ["tasks"] });
+		} catch (error) {
+			console.log(error);
+		}
+	};
+
+	const deleteMutation = useMutation({
+		mutationFn: (ids: string[]) =>
+			fetch(url, {
+				method: "DELETE",
+				body: JSON.stringify({ ids }),
+			}).then((res) => {
+				if (!res.ok) {
+					throw new Error(`Failed to delete task: ${res.statusText}`);
+				}
+				return res.json();
+			}),
+	});
+
+	const deleteTask = async (ids: string[]) => {
+		try {
+			await deleteMutation.mutateAsync(ids);
 			await queryClient.invalidateQueries({ queryKey: ["tasks"] });
 		} catch (error) {
 			console.log(error);
@@ -164,8 +185,16 @@ function App() {
 									<Button>
 										{task.completed ? <Undo2 /> : <Check />}
 									</Button>
-									<Button variant="destructive">
-										<Trash2 />
+									<Button
+										variant="destructive"
+										disabled={deleteMutation.isPending}
+										onClick={() => deleteTask([task.pk])}
+									>
+										{deleteMutation.isPending ? (
+											<Loader2 className="animate-spin" />
+										) : (
+											<Trash2 />
+										)}
 									</Button>
 								</ItemActions>
 							</Item>
