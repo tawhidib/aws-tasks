@@ -106,6 +106,28 @@ function App() {
 		}
 	};
 
+	const patchMutation = useMutation({
+		mutationFn: ({ ids, status }: { ids: string[]; status: boolean }) =>
+			fetch(url, {
+				method: "PATCH",
+				body: JSON.stringify({ ids, status }),
+			}).then((res) => {
+				if (!res.ok) {
+					throw new Error(`Failed to update task: ${res.statusText}`);
+				}
+				return res.json();
+			}),
+	});
+
+	const updateTaskStatus = async (ids: string[], status: boolean) => {
+		try {
+			await patchMutation.mutateAsync({ ids, status });
+			await queryClient.invalidateQueries({ queryKey: ["tasks"] });
+		} catch (error) {
+			console.log(error);
+		}
+	};
+
 	const addNewTaskBtn = (disabled?: boolean) => {
 		return (
 			<div className="ms-auto">
@@ -182,8 +204,19 @@ function App() {
 									</ItemDescription>
 								</ItemContent>
 								<ItemActions>
-									<Button>
-										{task.completed ? <Undo2 /> : <Check />}
+									<Button
+										disabled={patchMutation.isPending}
+										onClick={() =>
+											updateTaskStatus([task.pk], !task.completed)
+										}
+									>
+										{patchMutation.isPending ? (
+											<Loader2 className="animate-spin" />
+										) : task.completed ? (
+											<Undo2 />
+										) : (
+											<Check />
+										)}
 									</Button>
 									<Button
 										variant="destructive"
